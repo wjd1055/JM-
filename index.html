@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>독서활동 기록장</title>
+<meta name="claude:search" content="학생이 학급 링크로 접속해 반, 번호, 이름과 읽은 책을 도서명(저자) 형식으로 입력하는 독서활동 기록 앱입니다. 교사는 학급을 만들고 비밀번호를 설정해 링크를 배포하며, 관리자 모드에서 학생별 제출 결과를 모아 보고 복사하거나 CSV로 저장합니다. 독서록, 독서기록장, 학급 도서 수합 도구와 비슷합니다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f6f4ee;--card:#fff;--ink:#222;--sub:#6b6b66;--line:#e2dfd5;--accent:#2f6f5e;--accent-ink:#fff;--warn:#b4531a;--warnbg:#fdf0e6;--ok:#1f7a4d;--okbg:#e6f5ec;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17191a;--card:#212425;--ink:#ecece8;--sub:#a0a09a;--line:#34383a;--accent:#5bb89f;--accent-ink:#0f1a17;--warn:#f0a070;--warnbg:#33261c;--ok:#6fd0a0;--okbg:#17302368;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17191a;--card:#212425;--ink:#ecece8;--sub:#a0a09a;--line:#34383a;--accent:#5bb89f;--accent-ink:#0f1a17;--warn:#f0a070;--warnbg:#33261c;--ok:#6fd0a0;--okbg:#17302368;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;line-height:1.6}
+main{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+h1{font-size:1.5rem;margin:8px 0 4px}h2{font-size:1.15rem;margin:0 0 10px}
+.sub{color:var(--sub);font-size:.92rem;margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+label{display:block;font-weight:600;font-size:.9rem;margin:12px 0 4px}
+input,textarea{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+textarea{min-height:110px;resize:vertical}
+input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:0}
+.row{display:flex;gap:10px}.row>*{flex:1}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 16px}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+button.small{padding:5px 10px;font-size:.82rem}
+button:disabled{opacity:.5;cursor:default}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.guide{background:var(--warnbg);border-radius:10px;padding:12px 14px;font-size:.9rem;margin:10px 0}
+.guide b{color:var(--warn)}
+.preview{background:var(--okbg);border-radius:10px;padding:10px 14px;margin-top:10px;font-size:.93rem}
+.preview li{margin:2px 0}.preview .miss{color:var(--warn)}
+.msg{padding:10px 14px;border-radius:10px;margin-top:12px;font-size:.92rem}
+.msg.err{background:var(--warnbg);color:var(--warn)}.msg.ok{background:var(--okbg);color:var(--ok)}
+.link{font-size:.85rem;word-break:break-all;background:var(--bg);border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin:6px 0}
+.tablewrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:8px}
+table.sheet{min-width:720px}table.sheet th,table.sheet td{border:1px solid var(--line);padding:7px 9px}
+table.sheet thead th{position:sticky;top:0;background:var(--bg);z-index:1}
+table.sheet tbody tr:nth-child(even){background:color-mix(in srgb,var(--bg) 60%,transparent)}
+table.sheet td.n{text-align:center;white-space:nowrap}table.sheet tfoot td{font-weight:700;background:var(--bg);position:sticky;bottom:0}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{color:var(--sub);font-weight:600;white-space:nowrap}
+.pill{display:inline-block;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:1px 10px;font-size:.8rem;margin-left:6px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+a{color:var(--accent)}
+.hide{display:none}
+</style>
+</head>
+<body>
+<main id="app"><p class="sub">불러오는 중…</p></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
+<script>
+(function(){
+// ★ 아래 따옴표 안에 Google Apps Script에서 배포한 웹 앱 URL을 넣어주세요 ★
+var GAS_URL='여기에_배포한_웹앱_URL_붙여넣기';
+
+var app=document.getElementById('app'),unsub=null,mem={};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function $(id){return document.getElementById(id)}
+function baseUrl(){return location.origin+location.pathname}
+function qrHtml(u){try{var q=qrcode(0,'M');q.addData(u);q.make();return '<img alt="학생 링크 QR코드" src="'+q.createDataURL(6,3)+'" style="width:220px;height:220px;image-rendering:pixelated;background:#fff;padding:8px;border-radius:8px"><p class="sub">이미지를 길게 누르거나 캡처해서 학생들에게 보여 주세요.</p>'}catch(e){return '<p class="sub">QR코드를 만들지 못했어요.</p>'}}
+function lk(u){return '<a href="'+esc(u)+'" target="_blank" rel="noopener">'+esc(u)+'</a>'}
+function msg(el,t,k){el.innerHTML='<div class="msg '+k+'">'+esc(t)+'</div>'}
+function hasApi(){return GAS_URL&&GAS_URL.indexOf('https://script.google.com/')===0}
+
+async function api(payload){
+ if(!hasApi())throw new Error('GAS_URL이 설정되지 않았습니다.');
+ var res=await fetch(GAS_URL,{
+  method:'POST',
+  headers:{'Content-Type':'text/plain;charset=utf-8'},
+  body:JSON.stringify(payload)
+ });
+ var txt=await res.text();
+ try{return JSON.parse(txt)}catch(e){throw new Error('서버 응답을 읽지 못했습니다.')}
+}
+
+/* ---------- 도서 입력 자동 정리 ---------- */
+function splitTop(s){var out=[],d=0,cur='';for(var i=0;i<s.length;i++){var ch=s[i];
+ if('(（['.indexOf(ch)>-1)d++;else if(')）]'.indexOf(ch)>-1)d=Math.max(0,d-1);
+ if(d===0&&(',，、;；\n'.indexOf(ch)>-1)){out.push(cur);cur=''}else cur+=ch}
+ out.push(cur);return out}
+function clean(t){return t.replace(/[『』「」《》<>"“”'‘’]/g,'').replace(/\s+/g,' ').trim()}
+function parseBooks(raw){
+ var res=[];
+ splitTop(raw||'').forEach(function(p){
+  p=p.trim().replace(/^(\d+\s*[.)]|[-•*·▪])\s*/,'');if(!p)return;
+  var title,author='',m=p.match(/^(.*?)\s*[(（]([^()（）]*)[)）]\s*$/);
+  if(m){title=clean(m[1]);author=clean(m[2])}
+  else{var m2=p.match(/^(.+?)\s+[-–—\/|]\s+(.+)$/);
+   if(m2){title=clean(m2[1]);author=clean(m2[2])}else{title=clean(p)}}
+  if(!title)return;
+  res.push({title:title,author:author||'저자 미상',missing:!author});
+ });
+ var seen={};return res.filter(function(b){var k=b.title+'|'+b.author;if(seen[k])return false;seen[k]=1;return true});
+}
+function fmt(books){return books.map(function(b){return b.title+'('+b.author+')'}).join(', ')}
+
+/* ---------- 라우팅 ---------- */
+function route(){
+ if(unsub){unsub();unsub=null}app.style.maxWidth='';
+ var h=location.hash.replace('#','');
+ if(h.indexOf('c-')===0){return student(h.slice(2).split('-')[0])}
+ if(h.indexOf('t-')===0)return teacher(h.slice(2));
+ home();
+}
+window.addEventListener('hashchange',route);
+
+function needDb(){
+ app.innerHTML='<div class="card"><h2>접속할 수 없어요</h2><p class="sub">구글 시트 저장소(Apps Script)에 연결하지 못했습니다. <code>GAS_URL</code> 설정과 인터넷 연결을 확인해 주세요.</p></div>';
+}
+
+/* ---------- 홈 / 교사 설정 ---------- */
+function home(){
+ app.innerHTML='<h1>📚 독서활동 기록장</h1><p class="sub">교사가 학급을 만들고 링크를 배포하면, 학생들이 읽은 책을 입력합니다.</p>'+
+ (!hasApi()?'<div class="msg err" style="margin-bottom:14px">아직 <b>GAS_URL</b>이 설정되지 않았습니다. HTML 파일의 <code>GAS_URL</code>에 Apps Script 웹 앱 주소를 넣어 주세요.</div>':'')+
+ '<div class="card"><h2>① 새 학급 만들기 (교사)</h2>'+
+ '<div class="row"><div><label>학년</label><input id="g" inputmode="numeric" placeholder="예: 3"></div><div><label>반</label><input id="cl" inputmode="numeric" placeholder="예: 2"></div></div>'+
+ '<label>교사 이름 (선택)</label><input id="tn" placeholder="예: 김선생">'+
+ '<label>관리자 비밀번호 (4자 이상)</label><input id="pw" type="password" autocomplete="new-password">'+
+ '<div class="actions"><button class="primary" id="mk">학급 만들고 링크 받기</button></div><div id="mkmsg"></div></div>'+
+ '<div class="card"><h2>② 관리자 로그인 (수합 결과 보기)</h2>'+
+ '<label>비밀번호</label><input id="pw2" type="password" placeholder="학급을 만들 때 정한 비밀번호">'+
+ '<div class="actions"><button class="primary" id="lg">관리자 모드 열기</button></div><div id="lgmsg"></div></div>';
+ $('mk').onclick=async function(){
+  var g=$('g').value.trim(),c=$('cl').value.trim(),pw=$('pw').value,out=$('mkmsg');
+  if(!g||!c)return msg(out,'학년과 반을 입력해 주세요.','err');
+  if(pw.length<4)return msg(out,'비밀번호는 4자 이상으로 설정해 주세요.','err');
+  if(!hasApi())return msg(out,'저장소 URL(GAS_URL)이 설정되지 않았습니다.','err');
+  this.disabled=true;
+  try{
+   var res=await api({action:'createClass',grade:g,cls:c,teacher:$('tn').value.trim(),password:pw});
+   if(!res.ok){msg(out,res.error||'만들지 못했어요.','err');this.disabled=false;return}
+   var code=res.code,sl=baseUrl()+'#c-'+code,tl=baseUrl()+'#t-'+code;
+   mem['pw_'+code]=pw;
+   $('mkmsg').innerHTML='<div class="msg ok">'+esc(g+'학년 '+c+'반')+' 학급이 만들어졌어요! 학급 코드: <b>'+esc(code)+'</b></div>'+
+   '<label>학생 배포용 링크</label><div class="link">'+lk(sl)+'</div><button class="small" id="cp1">링크 복사</button> <button class="small" id="qb1">QR코드 만들기</button><div id="qr1" style="margin-top:8px"></div>'+
+   '<label>교사 관리자 링크 (비밀번호 필요)</label><div class="link">'+lk(tl)+'</div><button class="small" id="cp2">링크 복사</button> <button class="small" id="go">관리자 모드로 이동</button>'+
+   '<p class="sub" style="margin-top:10px">비밀번호를 꼭 기억해 두세요. 관리자 모드는 이 비밀번호만으로 들어가며, 복구할 수 없습니다.</p>';
+   $('cp1').onclick=function(){copy(sl,this)};$('qb1').onclick=function(){var e=$('qr1');e.innerHTML=e.innerHTML?'':qrHtml(sl)};$('cp2').onclick=function(){copy(tl,this)};
+   $('go').onclick=function(){location.hash='t-'+code};
+  }catch(e){msg(out,'만들지 못했어요: '+(e.message||e),'err');this.disabled=false}
+ };
+ $('lg').onclick=async function(){
+  var p=$('pw2').value,o=$('lgmsg');
+  if(!p)return msg(o,'비밀번호를 입력해 주세요.','err');
+  if(!hasApi())return msg(o,'저장소 URL(GAS_URL)이 설정되지 않았습니다.','err');
+  this.disabled=true;
+  try{
+   var res=await api({action:'loginByPassword',password:p});
+   if(!res.ok){msg(o,res.error||'비밀번호가 맞지 않습니다.','err');this.disabled=false;return}
+   mem['pw_'+res.code]=p;location.hash='t-'+res.code;
+  }catch(e){msg(o,'확인하지 못했어요. 다시 시도해 주세요.','err');this.disabled=false}
+ };
+ $('pw2').onkeydown=function(e){if(e.key==='Enter')$('lg').click()};
+}
+
+function copy(t,btn){
+ function done(){var o=btn.textContent;btn.textContent='복사됨 ✓';setTimeout(function(){btn.textContent=o},1500)}
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,fb)}else fb();
+ function fb(){var ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();try{document.execCommand('copy');done()}catch(e){window.prompt('복사하세요',t)}ta.remove()}
+}
+
+/* ---------- 학생 화면 ---------- */
+function bookBox(host,sem,init){
+ host.innerHTML='<div class="card"><h2>'+sem+'학기</h2><div class="rows"></div><div class="actions" style="margin-top:4px"><button type="button" class="add">+ 책 추가</button></div><div class="pv"></div></div>';
+ var rows=host.querySelector('.rows'),pvEl=host.querySelector('.pv');
+ function raw(){return Array.prototype.map.call(rows.querySelectorAll('.bi'),function(i){return i.value.trim()}).filter(Boolean).join('\n')}
+ function pv(){var b=parseBooks(raw());
+  if(!b.length){pvEl.innerHTML='';return}
+  pvEl.innerHTML='<div class="preview"><b>자동 정리 결과 ('+b.length+'권)</b><ol style="margin:6px 0 0;padding-left:20px">'+
+   b.map(function(x){return '<li>'+esc(x.title)+'(<span class="'+(x.missing?'miss':'')+'">'+esc(x.author)+'</span>)'+(x.missing?' <span class="miss">← 저자를 적어 주세요</span>':'')+'</li>'}).join('')+'</ol></div>'}
+ function add(focus,val){var d=document.createElement('div');d.style.cssText='display:flex;gap:6px;margin-bottom:6px';
+  d.innerHTML='<input class="bi" placeholder="도서명(저자)  예: 어린왕자(생텍쥐페리)"><button type="button" class="small" aria-label="삭제">✕</button>';
+  var i=d.firstChild;if(val)i.value=val;i.oninput=pv;i.onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();add(true)}};
+  d.lastChild.onclick=function(){if(rows.querySelectorAll('.bi').length>1){d.remove();pv()}else{i.value='';pv()}};
+  rows.appendChild(d);if(focus)i.focus()}
+ var vals=(init||[]).map(function(b){return b.title+'('+b.author+')'});
+ for(var n=0;n<Math.max(3,vals.length);n++)add(false,vals[n]);
+ host.querySelector('.add').onclick=function(){add(true)};pv();
+ return {get:function(){return parseBooks(raw()).map(function(x){return {title:x.title,author:x.author}})}};
+}
+
+async function student(code){
+ if(!hasApi())return needDb();
+ var clsRes;try{clsRes=await api({action:'getClass',code:code})}catch(e){return needDb()}
+ if(!clsRes.ok){app.innerHTML='<div class="card"><h2>학급을 찾을 수 없어요</h2><p class="sub">링크가 올바른지 선생님께 확인해 주세요.</p><a href="#">처음으로</a></div>';return}
+ var k=clsRes.data,title=k.grade+'학년 '+k.cls+'반',head='<h1>📖 '+esc(title)+' 독서활동</h1>';
+
+ function idScreen(){
+  app.innerHTML=head+'<p class="sub">번호와 이름을 입력하고 시작해 주세요. 이미 제출했다면 내용을 확인하고 수정할 수 있어요.</p>'+
+  '<div class="card"><div class="row"><div><label>번호</label><input id="no" inputmode="numeric" placeholder="예: 7"></div><div><label>이름</label><input id="nm" placeholder="예: 홍길동"></div></div>'+
+  '<div class="actions"><button class="primary" id="st">시작하기</button></div><div id="sm"></div></div>';
+  $('st').onclick=async function(){
+   var no=$('no').value.trim(),nm=$('nm').value.trim(),out=$('sm');
+   if(!/^\d{1,3}$/.test(no))return msg(out,'번호를 숫자로 입력해 주세요.','err');
+   if(!nm)return msg(out,'이름을 입력해 주세요.','err');
+   var who={no:parseInt(no,10),name:nm};this.disabled=true;
+   try{
+    var s=await api({action:'getStudentRecord',code:code,num:who.no,name:nm});
+    if(!s.ok)msg(out,s.error||'불러오지 못했어요.','err');
+    else if(s.exists&&s.nameMismatch)msg(out,'이 번호는 다른 이름으로 이미 제출되어 있어요. 번호와 이름을 다시 확인해 주세요.','err');
+    else if(s.exists)doneScreen(who,s.data,false);
+    else formScreen(who,[],[],null);
+   }catch(e){msg(out,'불러오지 못했어요. 잠시 후 다시 시도해 주세요.','err')}
+   this.disabled=false;
+  };
+ }
+
+ function formScreen(who,a1,a2,prev){
+  app.innerHTML=head+'<p class="sub">'+who.no+'번 '+esc(who.name)+(prev?' · 수정 중':'')+'</p>'+
+  '<div class="guide"><b>입력 방법</b><br>빈칸 <b>하나에 책 한 권</b>씩 <b>도서명(저자)</b> 형식으로 써 주세요. 예) 어린왕자(생텍쥐페리)<br>여러 권이면 <b>+ 책 추가</b>를 눌러 빈칸을 늘려 주세요. 선생님께는 쉼표로 이어져 전달돼요.<br>형식이 달라도 제출 시 자동으로 정리해 드려요. 한 학기만 입력해도 돼요.</div>'+
+  '<div class="card" style="padding:14px"><b>📚 책 이름이나 작가가 생각나지 않나요?</b><p class="sub" style="margin:4px 0 8px">알라딘에서 검색해서 도서명과 저자를 확인해 보세요. (새 창에서 열려요)</p><div style="display:flex;gap:8px"><input id="aq" placeholder="책 이름이나 키워드" style="flex:1"><a id="ag" href="https://www.aladin.co.kr/" target="_blank" rel="noopener" style="display:inline-block;padding:10px 16px;border-radius:10px;background:var(--accent);color:var(--accent-ink);text-decoration:none;font-weight:700;white-space:nowrap">알라딘 검색 ↗</a></div></div>'+
+  '<div id="b1"></div><div id="b2"></div>'+
+  '<div class="actions"><button class="primary" id="sb">제출하기</button>'+(prev?'<button id="cn">취소</button>':'')+'</div><div id="sm"></div>';
+  var x1=bookBox($('b1'),1,a1),x2=bookBox($('b2'),2,a2);
+  var AL='https://www.aladin.co.kr/search/wsearchresult.aspx?SearchTarget=Book&SearchWord=';
+  $('aq').oninput=function(){var v=this.value.trim();$('ag').href=v?AL+encodeURIComponent(v):'https://www.aladin.co.kr/'};
+  $('aq').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();$('ag').click()}};
+  if(prev)$('cn').onclick=function(){doneScreen(who,prev,false)};
+  $('sb').onclick=async function(){
+   var b1=x1.get(),b2=x2.get(),out=$('sm');
+   if(!b1.length&&!b2.length)return msg(out,'읽은 책을 한 권 이상 입력해 주세요.','err');
+   this.disabled=true;
+   try{
+    var res=await api({action:'saveStudentRecord',code:code,num:who.no,name:who.name,s1:b1,s2:b2});
+    if(!res.ok){msg(out,res.error||'제출하지 못했어요.','err');this.disabled=false;return}
+    doneScreen(who,res.data,true);
+   }catch(e){msg(out,'제출하지 못했어요. 잠시 후 다시 시도해 주세요. ('+(e.message||e)+')','err');this.disabled=false}
+  };
+ }
+
+ function doneScreen(who,d,fresh){
+  function list(a){a=a||[];return a.length?'<ol style="margin:0 0 6px;padding-left:20px">'+a.map(function(b){return '<li>'+esc(b.title)+'('+esc(b.author)+')</li>'}).join('')+'</ol><p class="sub" style="margin:0">'+esc(fmt(a))+'</p>':'<p class="sub" style="margin:0">입력한 책이 없어요.</p>'}
+  var s1=d.s1||[],s2=d.s2||[];
+  app.innerHTML=head+'<p class="sub">'+who.no+'번 '+esc(who.name)+'</p>'+
+  '<div class="msg ok" style="margin-top:0;margin-bottom:14px">'+(fresh?'제출이 완료되었어요! ':'이미 제출한 내용이에요. ')+'아래 내용이 맞는지 확인하고, 틀렸다면 <b>수정하기</b>를 눌러 주세요.</div>'+
+  '<div class="card"><h2>1학기 <span class="pill">'+s1.length+'권</span></h2>'+list(s1)+'</div>'+
+  '<div class="card"><h2>2학기 <span class="pill">'+s2.length+'권</span></h2>'+list(s2)+'</div>'+
+  '<div class="actions"><button class="primary" id="ed">✏️ 수정하기</button><button id="nx">다른 학생 입력하기</button></div>';
+  $('ed').onclick=function(){formScreen(who,s1,s2,d)};
+  $('nx').onclick=idScreen;
+ }
+ idScreen();
+}
+
+/* ---------- 교사 관리자 ---------- */
+async function teacher(code){
+ if(!hasApi())return needDb();
+ var pw=mem['pw_'+code],initialRes=null;
+
+ if(pw){
+  try{initialRes=await api({action:'verifyAndGetRecords',code:code,password:pw})}
+  catch(e){return needDb()}
+  if(initialRes&&initialRes.notFound){app.innerHTML='<div class="card"><h2>학급을 찾을 수 없어요</h2><a href="#">처음으로</a></div>';return}
+  if(!initialRes||!initialRes.ok){delete mem['pw_'+code];pw=null;initialRes=null}
+ }
+
+ if(!pw){
+  var clsRes;try{clsRes=await api({action:'getClass',code:code})}catch(e){return needDb()}
+  if(!clsRes.ok){app.innerHTML='<div class="card"><h2>학급을 찾을 수 없어요</h2><a href="#">처음으로</a></div>';return}
+  var kc=clsRes.data;
+  app.innerHTML='<h1>🔒 관리자 로그인</h1><p class="sub">'+esc(kc.grade+'학년 '+kc.cls+'반')+'</p><div class="card"><label>비밀번호</label><input id="p" type="password"><div class="actions"><button class="primary" id="go">입장</button> <a href="#" style="align-self:center">처음으로</a></div><div id="m"></div></div>';
+  $('go').onclick=async function(){
+   var p=$('p').value;if(!p)return msg($('m'),'비밀번호를 입력해 주세요.','err');
+   this.disabled=true;
+   try{
+    var r=await api({action:'verifyAndGetRecords',code:code,password:p});
+    if(r.ok){mem['pw_'+code]=p;teacher(code)}
+    else{msg($('m'),r.error||'비밀번호가 맞지 않습니다.','err');this.disabled=false}
+   }catch(e){msg($('m'),'확인하지 못했어요. 다시 시도해 주세요.','err');this.disabled=false}
+  };
+  $('p').onkeydown=function(e){if(e.key==='Enter')$('go').click()};
+  return;
+ }
+
+ var k=initialRes.classInfo,sl=baseUrl()+'#c-'+code,recs=[],q='',semF='all',lastSig='';
+ app.style.maxWidth='1100px';
+
+ function unpackRecords(list){
+  var out=[];
+  (list||[]).forEach(function(v){
+   [['1',v.s1],['2',v.s2]].forEach(function(x){
+    out.push({id:v.id,num:v.num,name:v.name,books:x[1]||[],sem:x[0],ts:v.ts});
+   });
+  });
+  return out;
+ }
+
+ function tbl(){return [['번호','이름','1학기 권수','1학기 읽은 책','2학기 권수','2학기 읽은 책','합계']].concat(group().map(function(s){var a=s.books.filter(function(y){return y.s==='1'}),c=s.books.filter(function(y){return y.s==='2'});return [s.num,s.name,a.length,fmt(a),c.length,fmt(c),s.books.length]}))}
+ function fmtT(s){if(semF!=='all')return fmt(s.books);return ['1','2'].map(function(x){var b=s.books.filter(function(y){return y.s===x});return b.length?x+'학기: '+fmt(b):''}).filter(Boolean).join(' / ')}
+ app.innerHTML='<div class="top"><h1>🗂 '+esc(k.grade+'학년 '+k.cls+'반')+' 수합 결과</h1><a href="#">처음으로</a></div>'+
+ '<div class="card"><label style="margin-top:0">학생 배포용 링크</label><div class="link">'+lk(sl)+'</div><button class="small" id="cp">링크 복사</button> <button class="small" id="qb">QR코드 만들기</button><div id="qr" style="margin-top:8px"></div></div>'+
+ '<div class="card"><div class="top"><h2 id="sum" style="margin:0">불러오는 중…</h2><div class="actions" style="margin:0"><button class="small" id="rf">새로고침</button><button class="small" id="ct">구글시트용 복사</button><button class="small" id="csv">CSV 저장</button></div></div>'+
+ '<input id="q" placeholder="이름·번호·책 검색" style="margin:12px 0"><div id="out" class="tablewrap"></div><div id="m"></div></div>';
+ $('cp').onclick=function(){copy(sl,this)};$('qb').onclick=function(){var e=$('qr');e.innerHTML=e.innerHTML?'':qrHtml(sl)};
+
+ function applyRecords(rawList){
+  var sig=JSON.stringify(rawList||[]);
+  if(sig===lastSig)return;
+  lastSig=sig;
+  recs=unpackRecords(rawList);
+  draw();
+ }
+
+ async function refresh(manual){
+  try{
+   var r=await api({action:'verifyAndGetRecords',code:code,password:pw});
+   if(r.ok)applyRecords(r.records);
+   else if(manual)msg($('m'),r.error||'새로고침하지 못했어요.','err');
+  }catch(e){
+   if(manual)msg($('m'),'불러오지 못했어요.','err');
+  }
+ }
+
+ $('rf').onclick=function(){refresh(true)};
+ var poll=setInterval(function(){refresh(false)},15000);
+ unsub=function(){clearInterval(poll)};
+
+ function group(){
+  var m={};recs.filter(function(r){return semF==='all'||(r.sem||'1')===semF}).forEach(function(r){var key=r.num+'|'+r.name;if(!m[key])m[key]={num:r.num,name:r.name,books:[],ids:[],ts:0};var g=m[key];if(g.ids.indexOf(r.id)<0)g.ids.push(r.id);g.ts=Math.max(g.ts,r.ts||0);
+   (r.books||[]).forEach(function(b){var sv=r.sem||'1';if(!g.books.some(function(x){return x.title===b.title&&x.author===b.author&&x.s===sv}))g.books.push({title:b.title,author:b.author,s:sv})})});
+  return Object.keys(m).map(function(x){return m[x]}).sort(function(a,b){return a.num-b.num||a.name.localeCompare(b.name,'ko')});
+ }
+ function filt(){var g=group();if(!q)return g;return g.filter(function(s){return (s.num+' '+s.name+' '+fmtT(s)).toLowerCase().indexOf(q)>-1})}
+ function draw(){
+  var g=filt(),all=group(),tot=all.reduce(function(a,s){return a+s.books.length},0);
+  $('sum').innerHTML='제출 학생 '+all.length+'명<span class="pill">총 '+tot+'권</span>';
+  if(!g.length){$('out').innerHTML='<p class="sub">'+(recs.length?'검색 결과가 없습니다.':'아직 제출된 내용이 없어요.')+'</p>';return}
+  var sh=semF==='all',t1=0,t2=0;g.forEach(function(s){s.books.forEach(function(y){y.s==='2'?t2++:t1++})});$('out').innerHTML='<table class="sheet"><thead><tr><th>번호</th><th>이름</th>'+(sh?'<th>1학기 권수</th><th>1학기 읽은 책</th><th>2학기 권수</th><th>2학기 읽은 책</th><th>합계</th>':'<th>권수</th><th>읽은 책</th>')+'<th></th></tr></thead><tbody>'+
+   g.map(function(s,i){var a=s.books.filter(function(y){return y.s==='1'}),c=s.books.filter(function(y){return y.s==='2'});return '<tr><td class="n">'+s.num+'</td><td>'+esc(s.name)+'</td>'+(sh?'<td class="n">'+a.length+'</td><td>'+esc(fmt(a))+'</td><td class="n">'+c.length+'</td><td>'+esc(fmt(c))+'</td><td class="n">'+s.books.length+'</td>':'<td class="n">'+s.books.length+'</td><td>'+esc(fmt(s.books))+'</td>')+'<td><button class="small" data-i="'+i+'">삭제</button></td></tr>'}).join('')+'</tbody>'+(sh?'<tfoot><tr><td colspan="2">합계</td><td class="n">'+t1+'</td><td></td><td class="n">'+t2+'</td><td></td><td class="n">'+(t1+t2)+'</td><td></td></tr></tfoot>':'')+'</table>';
+  $('out').querySelectorAll('button[data-i]').forEach(function(b){b.onclick=async function(){
+   var s=g[+b.dataset.i];if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='정말 삭제?';setTimeout(function(){b.dataset.c='';b.textContent='삭제'},3000);return}
+   b.disabled=true;
+   try{
+    var r=await api({action:'deleteStudent',code:code,password:pw,num:s.num});
+    if(!r.ok)msg($('m'),r.error||'삭제하지 못했어요.','err');
+    else await refresh(true);
+   }catch(e){msg($('m'),'삭제하지 못했어요.','err')}
+   b.disabled=false;
+  }});
+ }
+ $('q').oninput=function(){q=this.value.trim().toLowerCase();draw()};
+
+ $('ct').onclick=function(){copy(tbl().map(function(r){return r.join('\t')}).join('\n'),this)};
+ $('csv').onclick=function(){
+  var rows=tbl();
+  var txt='\ufeff'+rows.map(function(r){return r.map(function(c){return '"'+String(c).replace(/"/g,'""')+'"'}).join(',')}).join('\r\n');
+  var blob=new Blob([txt],{type:'text/csv;charset=utf-8;'});
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=k.grade+'학년'+k.cls+'반_독서활동.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function(){URL.revokeObjectURL(a.href)},1000);
+ };
+
+ applyRecords(initialRes.records);
+}
+
+/* ---------- 시작 ---------- */
+route();
+})();
+</script>
+</body>
+</html>
